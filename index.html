@@ -81,9 +81,9 @@
   :focus-visible {outline:2px solid var(--future);outline-offset:2px}
   button {border:none;background:var(--future);color:var(--bg);cursor:pointer;align-self:end;font-size:14px}
   button:hover {transform:translateY(-2px);box-shadow:0 5px 12px #af355632}
-  .buddy {background:var(--tint);padding:5px 18px;border-radius:16px;gap:18px;margin-bottom:14px}
+  .buddy {background:var(--good-bg);padding:5px 18px;border-radius:16px;gap:18px;margin-bottom:14px}
   #friend {width:86px;flex:none}
-  #cheer {background:var(--surface);padding:10px 16px;border-radius:16px;position:relative;font-weight:bold}
+  #cheer {color:var(--good);background:var(--surface);padding:10px 16px;border-radius:16px;position:relative;font-weight:bold}
   #cheer:before {content:"";position:absolute;background:inherit;width:14px;height:14px;left:-6px;top:calc(50% - 7px);transform:rotate(45deg)}
   .tile {border-radius:16px;background:var(--bg);border:0;padding:14px}
   .tile .v,.val,table,svg text {font-family:system-ui,sans-serif}
@@ -514,49 +514,40 @@ fee込みCPA    = fee込み広告費 ÷ 件数  →  ${yen(s.spendFee)} ÷ ${num
 上限CPA        = 目標CPA ÷ ${m} = ${yen(s.capCpa)}（fee抜き）`;
 }
 
-// A: まとまる / B: ハムエール / C: デンタ
-const MASCOT = 'B';
-
-function mascot(type, mood) {
+// 電卓コーチ「デンタ」
+function mascot(mood) {
   const ink = '#412f3a', red = '#ff7581', cream = '#fff9e9';
-  const body = {
-    A: `<circle cy="53" cx="50" r="36" fill="${red}"/>
-        <circle cy="53" cx="50" r="29" fill="${cream}" stroke="none"/>
-        <circle cy="53" cx="50" r="22" stroke="${red}" stroke-width="5"/>
-        <path d="M65 35L87 13M76 24V13L84 5V16H95L87 24Z" fill="#64d2ba"/>`,
-    B: `<g fill="#ffbb62">
-          <circle cx="26" cy="29" r="13"/><circle cx="74" cy="29" r="13"/>
-          <path d="M17 46C19 10 81 10 83 46Q101 87 50 88Q-1 87 17 46Z"/>
-        </g>
-        <path fill="${cream}" stroke="none" d="M19 60Q20 48 35 51Q50 56 65 51Q80 48 81 60Q84 85 50 86Q16 85 19 60"/>
-        <path d="M42 22L44 28M51 21V28M60 22L58 28" stroke="${cream}"/>`,
-    C: `<rect x="19" y="20" width="62" height="68" rx="12" fill="#71d6bf"/>
-        <rect x="25" y="34" width="50" height="32" rx="7"/>
-        <path fill="${red}" d="M74 24Q77 6 93 9L82 24L96 32L76 33Z"/>
-        <rect x="17" y="20" width="66" height="11" rx="5"/>
-        <circle cx="50" cy="25.5" r="4" fill="${red}" stroke="none"/>
-        <path d="M31 76H35M46 76H50M63 76H69M66 73V79" stroke-width="5"/>`
-  };
+  const keys = Array.from({length: 6}, (_, i) =>
+    `<rect x="${27 + 16 * (i % 3)}" y="${61 + 12 * Math.floor(i / 3)}" width="14" height="10" rx="2.5" fill="${i === 5 ? red : cream}"/>`
+  ).join('');
   const eyes = [
     'M41 48v4M59 48v4','M37 51q4-8 8 0M55 51q4-8 8 0',
     'M36 46l7-3M57 43l7 3M41 51v2M59 51v2','M38 46l6 4-6 3M62 46l-6 4 6 3'
   ];
-  const hands = [[11,48,87,53],[9,37,89,37],[29,68,90,69],[10,32,90,32]][mood];
+  const hands = [[9,41,90,65],[9,35,91,35],[17,66,83,66],[9,30,91,30]][mood];
   const [x,y,u,v] = hands;
   return `<svg viewBox="0 0 100 100" aria-hidden="true" stroke="${ink}" stroke-width="3" fill="${cream}" stroke-linecap="round" stroke-linejoin="round">
     <ellipse cx="50" cy="93" rx="33" ry="4" stroke="none" fill="${ink}" opacity=".13"/>
     <ellipse cx="33" cy="87" rx="10" ry="6"/><ellipse cx="67" cy="87" rx="10" ry="6"/>
     <path d="M26 65L${x} ${y}M74 65L${u} ${v}" stroke-width="7"/>
-    ${body[type]}
+    <rect x="19" y="14" width="62" height="74" rx="10" fill="#71d6bf"/>
+    <path fill="${red}" d="M74 16Q79 2 94 4L84 15L97 21L78 24Z"/>
+    <rect x="17" y="12" width="66" height="12" rx="5"/>
+    <circle cx="50" cy="18" r="4" fill="${red}" stroke="none"/>
+    <rect x="25" y="28" width="50" height="29" rx="6"/>
+    <g stroke-width="2">
+      ${keys}
+      <path d="M63 76.5h6M63 79.5h6"/>
+    </g>
+    <g transform="translate(0 -8)">
     <path d="${eyes[mood]}" stroke-width="3.7" fill="none"/>
     <path d="M33 56h3M64 56h3" stroke="${red}" stroke-width="4"/>
     <path d="${mood%2 ? 'M45 55H55Q50 68 45 55Z':'M46 56Q50 61 54 56'}" fill="${red}" stroke-width="2"/>
-    ${type==='B' ? `<g transform="translate(${u} ${v}) rotate(12)">
-      <path d="M0 9V-30L-18 -22L0 -14" fill="${red}"/></g>` : ''}
+    </g>
     <circle cx="${x}" cy="${y}" r="6"/><circle cx="${u}" cy="${v}" r="6"/>
-    ${['<path d="M4 34l4 4M15 31v5"/>','<path d="M6 16v10M1 21h10" stroke="#e99020"/>',
+    ${['<path d="M3 26l4 5M14 24v6"/>','<path d="M6 16v10M1 21h10" stroke="#e99020"/>',
        '<path d="M12 28Q1 43 12 43Q23 43 12 28" fill="#79ccee"/>',
-       '<path fill="#ffcf50" d="M14 3L17 11L25 14L17 17L14 25L11 17L3 14L11 11Z"/><path d="M36 8l2 5M60 9l-2 5" stroke="#ff7581"/>'][mood]}
+       '<path fill="#ffcf50" d="M14 3L17 11L25 14L17 17L14 25L11 17L3 14L11 11Z"/><path d="M36 3l2 4M60 3l-2 4" stroke="#ff7581"/>'][mood]}
   </svg>`;
 }
 
@@ -578,7 +569,7 @@ function encourage(s, c) {
       line = '見込みのペースで届くよ。頑張ろう！';
     }
   }
-  $('friend').innerHTML = mascot(MASCOT, mood);
+  $('friend').innerHTML = mascot(mood);
   $('cheer').textContent = line;
 }
 
