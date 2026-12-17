@@ -104,10 +104,30 @@
   .tip {padding:12px 16px;box-shadow:0 6px 20px #1611212e}
   th,td {white-space:nowrap;padding:10px}
   tr:hover {background:var(--tint)}
+  .period {grid-column:span 2;border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;justify-content:end}
+  .period legend {padding:0;font-size:12px;font-weight:600;color:var(--text-secondary);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .days-badge {background:var(--tint);color:var(--future);border-radius:999px;padding:0 10px;font-size:13px;font-weight:700}
+  .days-badge.ng {background:var(--bad-bg);color:var(--bad)}
+  .period-row {display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--text-secondary)}
+  .period-row input {flex:1;min-width:0;margin-top:0;cursor:pointer}
+  .period-row input[aria-invalid=true] {border:2px solid var(--future)}
+  .period-msg:empty,.export-msg:empty {display:none}
+  .period-msg {grid-column:1/-1;padding:8px 12px;border-radius:12px;background:var(--bad-bg);color:var(--bad);font-size:13px;font-weight:600}
+  .actions {grid-column:1/-1;display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+  .actions button {padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .actions svg {width:20px;height:20px}
+  button.ghost {background:var(--good-bg);color:var(--good);border:2px solid color-mix(in srgb,var(--repay) 60%,transparent)}
+  button.ghost:hover {box-shadow:0 5px 12px #35c5a232}
+  button:disabled {opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+  .export-msg {grid-column:1/-1;text-align:right;margin:-6px 0 0}
   @media(max-width:940px) {
     .inputs {grid-template-columns:repeat(2,minmax(0,1fr))}
     .inputs label:nth-child(4) {grid-column:span 2}
     .inputs label:nth-child(3) {grid-column:span 2}
+  }
+  @media(max-width:600px) {
+    .actions button {flex:1 1 100%;padding:0 12px;white-space:nowrap}
+    .export-msg {text-align:left}
   }
   @media(max-width:600px) {
     .wrap {padding:20px 12px 48px}
@@ -147,9 +167,22 @@
         <select id="feeType"><option value="out">外付け（広告費×(1+fee)）</option><option value="in">内掛け（広告費÷(1−fee)）</option></select>
       </label>
       <label>目標の着地CPA（fee込み・円）<input id="target" type="number" value="13000"></label>
-      <label>残り日数<input id="days" type="number" value="14"></label>
       <label>残り予算（fee抜き・円／任意）<input id="budget" type="number" placeholder="空欄なら上限なし"></label>
-      <button type="button" onclick="document.getElementById('results').focus()">結果を見る　↓</button>
+      <fieldset class="period">
+        <legend>残り期間（開始日〜終了日）<span id="daysLabel" class="days-badge" aria-live="polite"></span></legend>
+        <div class="period-row">
+          <input id="startDate" type="date" aria-label="開始日" aria-describedby="periodMsg">
+          <span aria-hidden="true">〜</span>
+          <input id="endDate" type="date" aria-label="終了日" aria-describedby="periodMsg">
+        </div>
+        <input id="days" type="hidden" value="14">
+      </fieldset>
+      <div id="periodMsg" class="period-msg" role="alert"></div>
+      <div class="actions">
+        <button type="button" id="exportBtn" class="ghost"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17"/></svg>Excelに書き出す</button>
+        <button type="button" onclick="document.getElementById('results').focus()">結果を見る　↓</button>
+      </div>
+      <p id="exportMsg" class="note export-msg" role="status"></p>
     </div>
   </div>
 
@@ -588,7 +621,287 @@ function update() {
   encourage(s, c);
 }
 
-document.querySelectorAll('input, select').forEach((node) => node.addEventListener('input', update));
+// ===== 残り期間（カレンダー） =====
+// 'YYYY-MM-DD' ⇔ 日付。時差や夏時間の影響を避けるため UTC の日数で数える
+const DAY_MS = 86400000;
+const pad2 = (v) => String(v).padStart(2, '0');
+const isoDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const dayNum = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
+};
+
+// 両端を含む日数を数え、計算用の #days に反映する。期間が正しくないときは直前の日数のまま
+function syncPeriod() {
+  const start = dayNum($('startDate').value), end = dayNum($('endDate').value);
+  const ok = start != null && end != null && end >= start;
+  let error = '';
+  if (start == null || end == null) error = '開始日と終了日を選んでください。';
+  else if (!ok) error = '終了日が開始日より前になっています。終了日は開始日と同じ日か、それより後にしてください。';
+  if (ok) $('days').value = end - start + 1;
+  $('startDate').setAttribute('aria-invalid', String(start == null));
+  $('endDate').setAttribute('aria-invalid', String(!ok && start != null));
+  $('endDate').min = $('startDate').value;
+  $('periodMsg').textContent = error ? `${error}（計算は直前の ${$('days').value}日間 のままです）` : '';
+  const badge = $('daysLabel');
+  badge.textContent = ok ? `${end - start + 1}日間` : '期間を確認';
+  badge.classList.toggle('ng', !ok);
+  $('exportBtn').disabled = !ok;
+  $('exportBtn').title = ok ? '' : '残り期間を正しく選ぶと書き出せます';
+  return ok;
+}
+
+// 初期値：今日〜今月末
+(() => {
+  const today = new Date();
+  $('startDate').value = isoDate(today);
+  $('endDate').value = isoDate(new Date(today.getFullYear(), today.getMonth() + 1, 0));
+})();
+['startDate', 'endDate'].forEach((id) => $(id).addEventListener('input', syncPeriod));
+
+// ===== Excel（.xlsx）書き出し =====
+// 外部ライブラリを使わず、Office Open XML を無圧縮ZIPに詰めて作る
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = (bytes) => {
+  let c = 0xffffffff;
+  for (const b of bytes) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  for (const { name, text } of files) {
+    const nameBytes = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const head = (sig, extra) => {
+      const b = new DataView(new ArrayBuffer(extra));
+      b.setUint32(0, sig, true);
+      return b;
+    };
+    const local = head(0x04034b50, 30);
+    [[4, 20], [6, 0x0800], [8, 0], [10, 0], [12, 0x21]].forEach(([o, v]) => local.setUint16(o, v, true));
+    local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true);
+    local.setUint16(26, nameBytes.length, true);
+    const cen = head(0x02014b50, 46);
+    [[4, 20], [6, 20], [8, 0x0800], [10, 0], [12, 0], [14, 0x21]].forEach(([o, v]) => cen.setUint16(o, v, true));
+    cen.setUint32(16, crc, true); cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true);
+    cen.setUint16(28, nameBytes.length, true); cen.setUint32(42, offset, true);
+    parts.push(local, nameBytes, data);
+    central.push(cen, nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const size = central.reduce((t, p) => t + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, size, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+const xmlEsc = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const colName = (i) => (i >= 26 ? colName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+// セルの書式（styles.xml の cellXfs の順番）
+const ST = { text: 0, head: 1, yen: 2, dec1: 3, int: 4, pct: 5, date: 6, title: 7, mult: 8, muted: 9 };
+
+// rows: セルの配列の配列。セルは null・数値・文字列、または { v, f, s }（v は表示用の計算済みの値、f は数式）
+function sheetXml(rows, widths) {
+  const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => {
+    if (cell == null) return '';
+    const o = typeof cell === 'object' ? cell : { v: cell };
+    const ref = colName(c) + (r + 1);
+    const s = o.s ?? (typeof o.v === 'number' ? ST.int : ST.text);
+    const f = o.f ? `<f>${xmlEsc(o.f)}</f>` : '';
+    if (typeof o.v === 'number' && isFinite(o.v)) return `<c r="${ref}" s="${s}">${f}<v>${o.v}</v></c>`;
+    if (o.v == null || o.v === '') return f ? `<c r="${ref}" s="${s}" t="str">${f}<v></v></c>` : `<c r="${ref}" s="${s}"/>`;
+    return f ? `<c r="${ref}" s="${s}" t="str">${f}<v>${xmlEsc(o.v)}</v></c>`
+      : `<c r="${ref}" s="${s}" t="inlineStr"><is><t>${xmlEsc(o.v)}</t></is></c>`;
+  }).join('')}</row>`).join('');
+  const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
+}
+
+function buildWorkbook(sheets) {
+  const ns = 'http://schemas.openxmlformats.org/';
+  const files = [
+    { name: '[Content_Types].xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${
+  sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+    { name: '_rels/.rels', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets>${
+  sheets.map((sh, i) => `<sheet name="${xmlEsc(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${ns}package/2006/relationships">${
+  sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+}<Relationship Id="rId${sheets.length + 1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="${ns}spreadsheetml/2006/main">
+<numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;¥&quot;#,##0"/><numFmt numFmtId="165" formatCode="#,##0.0"/><numFmt numFmtId="166" formatCode="yyyy/mm/dd"/><numFmt numFmtId="167" formatCode="0.0000"/></numFmts>
+<fonts count="4"><font><sz val="11"/><name val="Meiryo"/></font><font><b/><sz val="11"/><color rgb="FF105E4B"/><name val="Meiryo"/></font><font><b/><sz val="14"/><color rgb="FFBC3856"/><name val="Meiryo"/></font><font><sz val="10"/><color rgb="FF686171"/><name val="Meiryo"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCF8ED"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>` },
+    ...sheets.map((sh, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: sheetXml(sh.rows, sh.widths) })),
+  ];
+  return zipStore(files);
+}
+
+// 画面と同じ計算結果を、数式つきで4枚のシートにする
+function workbookSheets(s, c) {
+  const I = (r) => `'入力と現在地'!$B$${r}`;               // 入力シートのセル参照
+  const CONV = I(5), MULT = I(8), TARGET = I(9), DAYS = I(12), BUDGET = I(13), PERDAY = I(14),
+    SPENDFEE = I(18), EXCESS = I(21);
+  const serial = (iso) => dayNum(iso) + 25569;               // Excel の日付シリアル値
+  const perDay = parseFloat($('perDay').value) || 0;
+  const feeOut = $('feeType').value === 'out';
+  const exported = new Date();
+
+  const input = [
+    [{ v: '着地CPAシミュレーター　入力と現在地', s: ST.title }],
+    [{ v: `書き出し日時：${isoDate(exported)} ${pad2(exported.getHours())}:${pad2(exported.getMinutes())}　B列の入力値を変えると、他のシートも計算し直されます`, s: ST.muted }],
+    [{ v: '① 入力', s: ST.head }, { v: '値', s: ST.head }, { v: 'メモ', s: ST.head }],
+    ['昨日までの広告費（fee抜き・円）', { v: s.spend, s: ST.yen }],
+    ['昨日までの獲得件数', { v: s.conv, s: ST.int }],
+    ['fee率', { v: s.feeRate, s: ST.pct }],
+    ['fee方式', feeOut ? '外付け' : '内掛け', '「外付け」または「内掛け」'],
+    ['fee倍率', { v: s.mult, f: `IF(B7="外付け",1+B6,1/(1-B6))`, s: ST.mult }, '外付け：1＋fee率　内掛け：1÷(1−fee率)'],
+    ['目標の着地CPA（fee込み・円）', { v: s.target, s: ST.yen }],
+    ['残り期間　開始日', { v: serial($('startDate').value), s: ST.date }],
+    ['残り期間　終了日', { v: serial($('endDate').value), s: ST.date }],
+    ['残り日数', { v: s.days, f: 'MAX(1,B11-B10+1)', s: ST.int }, '開始日と終了日を含む日数'],
+    ['残り予算（fee抜き・円／任意）', s.budget == null ? null : { v: s.budget, s: ST.yen }, '空欄なら上限なし'],
+    ['1日あたりの獲得見込み（件）', { v: perDay, s: ST.dec1 }, '⑤で使います'],
+    [],
+    [{ v: '② 現在の実績', s: ST.head }, { v: '値', s: ST.head }, { v: '計算', s: ST.head }],
+    ['実績CPA（fee抜き）', { v: s.cpa, f: 'IF(B5>0,B4/B5,0)', s: ST.yen }, '広告費 ÷ 件数'],
+    ['fee込み広告費', { v: s.spendFee, f: 'B4*B8', s: ST.yen }, '広告費 × fee倍率'],
+    ['fee込みCPA（現在）', { v: s.cpaFee, f: 'IF(B5>0,B18/B5,0)', s: ST.yen }, 'fee込み広告費 ÷ 件数'],
+    ['目標との差（fee込みCPA）', { v: s.cpaFee - s.target, f: 'B19-B9', s: ST.yen }],
+    ['埋め合わせが必要な額', { v: s.excess, f: 'B18-B9*B5', s: ST.yen }, 'fee込み広告費 − 目標CPA × 件数（0以下なら目標内）'],
+    ['上限CPA（fee抜き）', { v: s.capCpa, f: 'B9/B8', s: ST.yen }, 'これ以上のCPAでは何件取っても届かない'],
+  ];
+
+  // 想定CPA（fee抜き）のセル cRef を使った必要件数などの数式。needAt と同じ計算
+  const needF = (cRef) => {
+    const margin = `(${TARGET}-${cRef}*${MULT})`;
+    return {
+      cFee: `${cRef}*${MULT}`,
+      margin,
+      n: `IF(${EXCESS}<=0,0,IF(${margin}<=0,"届かない",ROUNDUP(${EXCESS}/${margin},0)))`,
+    };
+  };
+  const nv = (r) => (r.done ? 0 : r.ok ? r.n : '届かない');
+  // 必要件数から先の値。数式と同じく、届かないときは空欄
+  const after = (r, cpa) => {
+    const n = nv(r);
+    if (typeof n !== 'number') return { perDay: '', cost: '', costPerDay: '', landing: '', budget: '' };
+    const cost = n * cpa;
+    return { perDay: n / s.days, cost, costPerDay: cost / s.days, landing: (s.spendFee + cost * s.mult) / (s.conv + n),
+      budget: s.budget == null || cost <= s.budget ? '○' : '予算超過' };
+  };
+
+  const r = needAt(s, c), f = needF('B4'), a = after(r, c);
+  const chosen = [
+    [{ v: '③ 選んだCPAでの結果', s: ST.title }],
+    [{ v: '想定CPA（B4）を変えると計算し直されます', s: ST.muted }],
+    [{ v: '項目', s: ST.head }, { v: '値', s: ST.head }, { v: '計算', s: ST.head }],
+    ['これから取るCPA（fee抜き）', { v: c, s: ST.yen }, '媒体管理画面の値'],
+    ['fee込みCPA', { v: r.cFee, f: f.cFee, s: ST.yen }, '想定CPA × fee倍率'],
+    ['1件あたりの埋め合わせ', { v: r.margin, f: f.margin.slice(1, -1), s: ST.yen }, '目標 − fee込みCPA'],
+    ['必要件数（残り合計）', { v: nv(r), f: f.n, s: ST.int }, '埋め合わせ額 ÷ 1件あたりの埋め合わせ（切り上げ）'],
+    ['1日あたり件数', { v: a.perDay, f: 'IF(ISNUMBER(B7),B7/' + DAYS + ',"")', s: ST.dec1 }, '必要件数 ÷ 残り日数'],
+    ['必要な広告費（fee抜き）', { v: a.cost, f: 'IF(ISNUMBER(B7),B7*B4,"")', s: ST.yen }, '必要件数 × 想定CPA'],
+    ['1日あたり広告費', { v: a.costPerDay, f: 'IF(ISNUMBER(B7),B9/' + DAYS + ',"")', s: ST.yen }],
+    ['着地見込み（fee込みCPA）', { v: a.landing, f: `IF(ISNUMBER(B7),(${SPENDFEE}+B9*${MULT})/(${CONV}+B7),"")`, s: ST.yen }, '(fee込み広告費 ＋ これからの広告費×fee倍率) ÷ 合計件数'],
+    ['予算内か', { v: a.budget, f: `IF(ISNUMBER(B9),IF(OR(${BUDGET}="",B9<=${BUDGET}),"○","予算超過"),"")` }, '残り予算が空欄なら常に○'],
+  ];
+
+  // ④ 早見表（画面と同じ500円刻み）
+  const table = [
+    [{ v: '④ 取れるCPA別の「必要件数」早見表', s: ST.title }],
+    [{ v: 'A列の想定CPAを変えると、その行が計算し直されます', s: ST.muted }],
+    ['想定CPA（fee抜き）', 'fee込みCPA', '必要件数', '1日あたり件数', '必要広告費（fee抜き）', '1日あたり広告費', '予算内'].map((v) => ({ v, s: ST.head })),
+  ];
+  if (s.excess <= 0) table.push(['すでに目標内のため必要件数はありません']);
+  else {
+    const xMin = Math.round(s.capCpa * 0.4 / 100) * 100;
+    for (let cc = Math.ceil(xMin / 500) * 500; cc <= Math.ceil(s.capCpa / 500) * 500 + 500; cc += 500) {
+      const row = table.length + 1, rr = needAt(s, cc), ff = needF(`A${row}`);
+      table.push([
+        { v: cc, s: ST.yen },
+        { v: rr.cFee, f: ff.cFee, s: ST.yen },
+        { v: nv(rr), f: ff.n, s: ST.int },
+        { v: rr.ok ? rr.perDay : '', f: `IF(ISNUMBER(C${row}),C${row}/${DAYS},"")`, s: ST.dec1 },
+        { v: rr.ok ? rr.cost : '', f: `IF(ISNUMBER(C${row}),C${row}*A${row},"")`, s: ST.yen },
+        { v: rr.ok ? rr.costPerDay : '', f: `IF(ISNUMBER(C${row}),E${row}/${DAYS},"")`, s: ST.yen },
+        { v: rr.ok ? (rr.inBudget ? '○' : '予算超過') : '✕', f: `IF(ISNUMBER(E${row}),IF(OR(${BUDGET}="",E${row}<=${BUDGET}),"○","予算超過"),"✕")` },
+      ]);
+    }
+  }
+
+  // ⑤⑥ 逆算（renderReverse と同じ計算）
+  const n5 = perDay * s.days;
+  const allowFee = n5 > 0 ? (s.target * (s.conv + n5) - s.spendFee) / n5 : '';
+  const allow = n5 > 0 ? allowFee / s.mult : '';
+  const totalFee = s.budget == null ? '' : s.spendFee + s.budget * s.mult;
+  const needN = s.budget == null ? '' : Math.ceil(totalFee / s.target - s.conv);
+  const okN = typeof needN === 'number' && needN > 0;
+  const reverse = [
+    [{ v: '⑤⑥ 逆算', s: ST.title }],
+    [{ v: '入力シートの値を変えると計算し直されます', s: ST.muted }],
+    [{ v: '⑤ 「1日◯件取れる」なら、CPAいくら？', s: ST.head }, { v: '値', s: ST.head }, { v: '計算', s: ST.head }],
+    ['1日あたりの獲得見込み（件）', { v: perDay, f: PERDAY, s: ST.dec1 }],
+    ['残り合計件数', { v: n5, f: `B4*${DAYS}`, s: ST.dec1 }, '1日の件数 × 残り日数'],
+    ['許容CPA（fee込み）', { v: allowFee, f: `IF(B5>0,(${TARGET}*(${CONV}+B5)-${SPENDFEE})/B5,"")`, s: ST.yen }, '(目標 × 合計件数 − fee込み広告費) ÷ 残り件数。0以下なら件数が足りません'],
+    ['許容CPA（fee抜き）', { v: allow, f: `IF(B5>0,B6/${MULT},"")`, s: ST.yen }],
+    ['使える広告費（fee抜き）', { v: n5 > 0 ? allow * n5 : '', f: 'IF(B5>0,B7*B5,"")', s: ST.yen }],
+    ['1日あたり使える広告費', { v: n5 > 0 ? allow * perDay : '', f: 'IF(B5>0,B7*B4,"")', s: ST.yen }],
+    [],
+    [{ v: '⑥ 残り予算を使い切るなら？', s: ST.head }, { v: '値', s: ST.head }, { v: '計算', s: ST.head }],
+    ['残り予算（fee抜き）', { v: s.budget ?? '', f: `IF(${BUDGET}="","",${BUDGET})`, s: ST.yen }, '入力シートで空欄なら計算しません'],
+    ['予算を使い切ったときのfee込み総額', { v: totalFee, f: `IF(B12="","",${SPENDFEE}+B12*${MULT})`, s: ST.yen }],
+    ['目標に収まる最低件数', { v: needN, f: `IF(B12="","",-INT(-(B13/${TARGET}-${CONV})))`, s: ST.int }, '0以下なら追加0件で目標内'],
+    ['必要CPA（fee抜き）', { v: okN ? s.budget / needN : '', f: 'IF(AND(ISNUMBER(B14),B14>0),B12/B14,"")', s: ST.yen }],
+    ['必要CPA（fee込み）', { v: okN ? s.budget / needN * s.mult : '', f: `IF(ISNUMBER(B15),B15*${MULT},"")`, s: ST.yen }],
+    ['1日あたり予算', { v: s.budget == null ? '' : s.budget / s.days, f: `IF(B12="","",B12/${DAYS})`, s: ST.yen }],
+  ];
+
+  return [
+    { name: '入力と現在地', rows: input, widths: [34, 16, 52] },
+    { name: '選んだCPA', rows: chosen, widths: [30, 16, 52] },
+    { name: '早見表', rows: table, widths: [20, 14, 12, 14, 22, 18, 10] },
+    { name: '逆算', rows: reverse, widths: [36, 16, 60] },
+  ];
+}
+
+$('exportBtn').addEventListener('click', () => {
+  if (!syncPeriod()) return;
+  const s = readInputs();
+  const blob = buildWorkbook(workbookSheets(s, parseFloat($('cpaSlider').value)));
+  const name = `着地CPA_${isoDate(new Date())}.xlsx`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $('exportMsg').textContent = `${name} を書き出しました。`;
+});
+
+document.querySelectorAll('input, select').forEach((node) => node.addEventListener('input', () => {
+  $('exportMsg').textContent = '';
+  update();
+}));
+syncPeriod();
 update();
 </script>
 </body>
