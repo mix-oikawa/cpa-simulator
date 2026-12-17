@@ -22,3 +22,12 @@
 ### 表示の検証（開発用）
 
 Node.js と Google Chrome がある環境で `npm install --prefix _check --no-save --no-package-lock playwright-core`、続いて `node _check/check.mjs` を実行します。残り期間を「残り14日」にそろえて初期値の表示を変更前の記録と比較し、期間の初期値・誤入力の知らせ・Excel書き出しのファイル名も確かめて、プレビューを生成します。変更前の記録はコミット `39e40c1` の HTML に対して同じスクリプトを `--before` 付きで実行したものです。通常の利用には HTML だけで十分です。
+
+## AIエージェント用の設定
+
+`.claude/settings.json` は、Claude Code で作業するときの許可の確認を減らす設定です。
+
+- リポジトリの中の読み書きと、サンドボックスの中のコマンドは自動で通ります。
+- 削除、Gitの記録や書き換え、サンドボックスの外に出るものは確認が出ます。
+- 完了報告と返事（`orca orchestration send` / `reply`）だけは確認なしで通ります。
+- ホームにある認証情報や設定（`~/.ssh` など）は読みません。計測用の通信は止めています。
