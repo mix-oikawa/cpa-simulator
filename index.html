@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>着地CPAシミュレーター</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f4f2; --surface: #fcfcfb; --border: #e2e1dc;
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #8a8983;
+    --grid: #ebeae6; --past: #a9a8a1; --future: #2a78d6; --debt: #eb6834; --repay: #1baf7a;
+    --bad-bg: #fdecea; --bad: #b3261e; --good-bg: #e7f5ee; --good: #136c45;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111110; --surface: #1a1a19; --border: #33322f;
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+      --grid: #2a2a28; --past: #6d6c66; --future: #3987e5; --debt: #d95926; --repay: #199e70;
+      --bad-bg: #3a1d1b; --bad: #f2a29c; --good-bg: #16301f; --good: #8fd6ae;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text-primary);
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 14px; line-height: 1.6; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .lead, .note { color: var(--text-secondary); margin: 0 0 12px; }
+  .note { font-size: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-top: 16px; }
+  .inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 12px; color: var(--text-secondary); }
+  input, select { width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 15px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .tile { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .tile .k { font-size: 12px; color: var(--text-secondary); }
+  .tile .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 12px; color: var(--text-muted); }
+  .msg { border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-weight: 600; }
+  .msg.bad { background: var(--bad-bg); color: var(--bad); }
+  .msg.good { background: var(--good-bg); color: var(--good); }
+  .slider-row { display: flex; align-items: center; gap: 12px; margin: 8px 0 4px; flex-wrap: wrap; }
+  .slider-row input[type=range] { flex: 1; min-width: 220px; padding: 0; }
+  .slider-row .val { font-size: 20px; font-weight: 700; min-width: 150px; font-variant-numeric: tabular-nums; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--text-secondary); font-size: 11px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 6px 0; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .legend i.line { height: 0; border-top: 2px dashed var(--text-primary); border-radius: 0; vertical-align: 3px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+  th { color: var(--text-secondary); font-weight: 600; background: var(--bg); position: sticky; top: 0; }
+  tr.ng td { color: var(--text-muted); }
+  tr.hit td { background: color-mix(in srgb, var(--future) 12%, transparent); font-weight: 700; }
+  .tablebox { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface); padding: 8px 10px;
+    border-radius: 8px; font-size: 12px; line-height: 1.5; display: none; z-index: 10; white-space: nowrap; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .formula { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--bg); padding: 10px; border-radius: 8px; color: var(--text-secondary); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>着地CPAシミュレーター</h1>
+  <p class="lead">「CPAは平均」。過去の高いCPAを、残りの期間でどれだけ安く・何件取れば目標に収まるかを可視化します。</p>
+
+  <!-- 入力 -->
+  <div class="card">
+    <h2>① 実績と目標を入れる</h2>
+    <div class="inputs">
+      <label>昨日までの広告費（fee抜き・円）<input id="spend" type="number" value="4057171"></label>
+      <label>昨日までの獲得件数<input id="conv" type="number" value="255"></label>
+      <label>fee率（%）<input id="feeRate" type="number" value="20" step="0.1"></label>
+      <label>fee方式
+        <select id="feeType"><option value="out">外付け（広告費×(1+fee)）</option><option value="in">内掛け（広告費÷(1−fee)）</option></select>
+      </label>
+      <label>目標の着地CPA（fee込み・円）<input id="target" type="number" value="13000"></label>
+      <label>残り日数<input id="days" type="number" value="14"></label>
+      <label>残り予算（fee抜き・円／任意）<input id="budget" type="number" placeholder="空欄なら上限なし"></label>
+    </div>
+  </div>
+
+  <!-- 現状 -->
+  <div class="card">
+    <h2>② 今の現在地</h2>
+    <div class="tiles" id="tiles"></div>
+    <div id="statusMsg"></div>
+  </div>
+
+  <!-- 面積で見る平均 -->
+  <div class="card">
+    <h2>③ 平均を「面積」で見る</h2>
+    <p class="lead">箱の<b>横幅＝件数</b>、<b>高さ＝CPA</b>、<b>面積＝広告費</b>。着地CPAは「全部の面積 ÷ 全部の横幅」＝箱を平らにならした高さです。<br>
+      目標ラインからはみ出した<b style="color:var(--debt)">オレンジ（超過分）</b>と同じ面積を、これからの獲得で<b style="color:var(--repay)">緑（埋め合わせ）</b>として作れれば目標着地です。</p>
+    <div class="slider-row">
+      <span>これから取るCPA（媒体管理画面の値・fee抜き）</span>
+      <input id="cpaSlider" type="range" min="1000" max="20000" step="100" value="9000">
+      <span class="val" id="cpaVal"></span>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--past)"></i>昨日までの実績</span>
+      <span><i style="background:var(--future)"></i>これからの獲得</span>
+      <span><i style="background:var(--debt);opacity:.55"></i>目標超過分</span>
+      <span><i style="background:var(--repay);opacity:.45"></i>埋め合わせ分</span>
+      <span><i class="line"></i>目標CPA</span>
+    </div>
+    <svg id="areaChart" viewBox="0 0 960 340" role="img" aria-label="件数×CPAの面積図"></svg>
+    <div class="tiles" id="sliderTiles" style="margin-top:12px"></div>
+    <div id="sliderMsg"></div>
+  </div>
+
+  <!-- 必要件数カーブ -->
+  <div class="card">
+    <h2>④ 取れるCPA別の「必要件数」</h2>
+    <p class="lead">安く取れるほど必要件数は少なくて済む。上限CPAに近づくほど必要件数は爆発的に増える。</p>
+    <div class="legend">
+      <span><i style="background:var(--future)"></i>必要件数（残り期間合計）</span>
+      <span><i style="background:var(--debt)"></i>予算オーバー（任意入力時）</span>
+      <span><i class="line"></i>上限CPA（これ以上だと何件取っても届かない）</span>
+    </div>
+    <svg id="curveChart" viewBox="0 0 960 340" role="img" aria-label="想定CPA別の必要件数"></svg>
+    <h2 style="margin-top:16px">早見表</h2>
+    <div class="tablebox"><table id="table"></table></div>
+  </div>
+
+  <!-- 逆算 -->
+  <div class="two">
+    <div class="card">
+      <h2>⑤ 「1日◯件取れる」なら、CPAいくら？</h2>
+      <label>1日あたりの獲得見込み（件）<input id="perDay" type="number" value="30"></label>
+      <div id="perDayOut" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>⑥ 残り予算を使い切るなら？</h2>
+      <p class="note">①の「残り予算」を使います。</p>
+      <div id="budgetOut"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>計算式</h2>
+    <div class="formula" id="formula"></div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+// ===== ユーティリティ =====
+const $ = (id) => document.getElementById(id);
+const yen = (v) => '¥' + Math.round(v).toLocaleString('ja-JP');
+const num = (v) => Math.round(v).toLocaleString('ja-JP');
+const svgNs = 'http://www.w3.org/2000/svg';
+const tip = $('tip');
+
+// SVG要素を作る
+function el(tag, attrs, parent, text) {
+  const node = document.createElementNS(svgNs, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  if (text != null) node.textContent = text;
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+// ツールチップ表示
+function showTip(e, html) {
+  tip.innerHTML = html;
+  tip.style.display = 'block';
+  const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px';
+  tip.style.top = (e.clientY + 14) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+
+// 目盛りを切りの良い値で作る
+function niceTicks(max, count = 5) {
+  const raw = max / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+  const ticks = [];
+  for (let v = 0; v <= max + 1e-9; v += step) ticks.push(v);
+  return ticks;
+}
+
+// ===== 入力の読み取りと基本計算 =====
+function readInputs() {
+  const f = (parseFloat($('feeRate').value) || 0) / 100;
+  const mult = $('feeType').value === 'out' ? 1 + f : 1 / (1 - f);
+  const budgetRaw = $('budget').value.trim();
+  const s = {
+    spend: parseFloat($('spend').value) || 0,
+    conv: parseFloat($('conv').value) || 0,
+    target: parseFloat($('target').value) || 0,
+    days: Math.max(1, parseFloat($('days').value) || 1),
+    budget: budgetRaw === '' ? null : parseFloat(budgetRaw),
+    feeRate: f, mult,
+  };
+  s.spendFee = s.spend * mult;                      // fee込み広告費
+  s.cpa = s.conv ? s.spend / s.conv : 0;             // 実績CPA（fee抜き）
+  s.cpaFee = s.conv ? s.spendFee / s.conv : 0;       // 実績CPA（fee込み）
+  s.excess = s.spendFee - s.target * s.conv;         // 目標超過額（＝埋め合わせが必要な額）
+  s.capCpa = s.target / mult;                        // これより高いCPA（fee抜き）では絶対に届かない
+  return s;
+}
+
+// 想定CPA（fee抜き）cで取ったときの必要件数など
+function needAt(s, c) {
+  const cFee = c * s.mult;
+  const margin = s.target - cFee;                    // 1件あたりの埋め合わせ額
+  if (s.excess <= 0) return { ok: true, n: 0, cFee, margin, done: true };
+  if (margin <= 0) return { ok: false, n: Infinity, cFee, margin };
+  const n = Math.ceil(s.excess / margin);
+  const cost = n * c;
+  const landing = (s.spendFee + cost * s.mult) / (s.conv + n);
+  return { ok: true, n, cFee, margin, cost, landing, perDay: n / s.days, costPerDay: cost / s.days,
+    inBudget: s.budget == null || cost <= s.budget };
+}
+
+// ===== ② 現状 =====
+function renderStatus(s) {
+  $('tiles').innerHTML = [
+    ['実績CPA（fee抜き）', yen(s.cpa), `${yen(s.spend)} ÷ ${num(s.conv)}件`],
+    ['fee込み広告費', yen(s.spendFee), `fee ${(s.feeRate * 100).toFixed(1)}% ${$('feeType').value === 'out' ? '外付け' : '内掛け'}`],
+    ['fee込みCPA（現在）', yen(s.cpaFee), `目標 ${yen(s.target)} との差 ${s.cpaFee - s.target >= 0 ? '+' : ''}${num(s.cpaFee - s.target)}円`],
+    ['埋め合わせが必要な額', yen(Math.max(0, s.excess)), '（fee込みCPA−目標）× 件数'],
+    ['上限CPA（fee抜き）', yen(s.capCpa), 'これ以上のCPAでは何件取っても届かない'],
+  ].map(([k, v, sub]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`).join('');
+  $('statusMsg').innerHTML = s.excess <= 0
+    ? `<div class="msg good">すでに目標内で着地中。今後のCPAを ${yen(s.capCpa)}（fee抜き）以下に保てば維持できます。</div>`
+    : `<div class="msg bad">今のCPA ${yen(s.cpa)} のまま続けると、fee込み ${yen(s.cpaFee)} から下がりません。目標に寄せるには、これから ${yen(s.capCpa)} より安く取り続ける必要があります。</div>`;
+}
+
+// ===== ③ 面積図 =====
+function renderArea(s, c) {
+  const svg = $('areaChart');
+  svg.innerHTML = '';
+  const W = 960, H = 340, m = { l: 64, r: 16, t: 16, b: 40 };
+  const r = needAt(s, c);
+  const nFuture = r.ok && isFinite(r.n) ? r.n : 0;
+  const totalN = s.conv + nFuture;
+  const yMax = Math.max(s.cpaFee, s.target, r.cFee) * 1.15;
+  const x = (v) => m.l + (v / totalN) * (W - m.l - m.r);
+  const y = (v) => H - m.b - (v / yMax) * (H - m.t - m.b);
+
+  // グリッドとY軸
+  niceTicks(yMax).forEach((t) => {
+    el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: 'var(--grid)' }, svg);
+    el('text', { x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, svg, num(t));
+  });
+  el('text', { x: m.l, y: H - 10 }, svg, '0件');
+  el('text', { x: W - m.r, y: H - 10, 'text-anchor': 'end' }, svg, `${num(totalN)}件`);
+
+  // 箱を描く（2pxの隙間を空ける）
+  const box = (x0, x1, h, fill, html, opacity = 1) => {
+    const rect = el('rect', { x: x(x0) + 1, y: y(h), width: Math.max(0, x(x1) - x(x0) - 2), height: Math.max(0, y(0) - y(h)),
+      fill, opacity, rx: 3 }, svg);
+    if (html) {
+      rect.addEventListener('mousemove', (e) => showTip(e, html));
+      rect.addEventListener('mouseleave', hideTip);
+    }
+    return rect;
+  };
+  box(0, s.conv, s.cpaFee, 'var(--past)',
+    `<b>昨日まで</b><br>${num(s.conv)}件 × ${yen(s.cpaFee)}（fee込み）<br>面積＝広告費 ${yen(s.spendFee)}`);
+  if (nFuture > 0) {
+    box(s.conv, totalN, r.cFee, 'var(--future)',
+      `<b>これから</b><br>${num(nFuture)}件 × ${yen(r.cFee)}（fee込み）<br>面積＝広告費 ${yen(nFuture * r.cFee)}`);
+  }
+  // 超過分（オレンジ）と埋め合わせ分（緑）
+  if (s.excess > 0) {
+    const d = el('rect', { x: x(0) + 1, y: y(s.cpaFee), width: x(s.conv) - x(0) - 2, height: y(s.target) - y(s.cpaFee),
+      fill: 'var(--debt)', opacity: 0.55 }, svg);
+    d.addEventListener('mousemove', (e) => showTip(e, `<b>目標超過分</b><br>${yen(s.excess)}`));
+    d.addEventListener('mouseleave', hideTip);
+    if (nFuture > 0) {
+      const g = el('rect', { x: x(s.conv) + 1, y: y(s.target), width: x(totalN) - x(s.conv) - 2, height: y(r.cFee) - y(s.target),
+        fill: 'var(--repay)', opacity: 0.45 }, svg);
+      g.addEventListener('mousemove', (e) => showTip(e, `<b>埋め合わせ分</b><br>${num(nFuture)}件 × ${yen(r.margin)}<br>＝ ${yen(nFuture * r.margin)}`));
+      g.addEventListener('mouseleave', hideTip);
+    }
+  }
+  // 目標ライン
+  el('line', { x1: m.l, x2: W - m.r, y1: y(s.target), y2: y(s.target), stroke: 'var(--text-primary)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }, svg);
+  el('text', { x: W - m.r - 4, y: y(s.target) - 6, 'text-anchor': 'end', style: 'fill:var(--text-primary);font-weight:700' }, svg, `目標 ${yen(s.target)}`);
+  // 直接ラベル
+  el('text', { x: (x(0) + x(s.conv)) / 2, y: y(s.cpaFee) - 6, 'text-anchor': 'middle', style: 'fill:var(--text-primary)' }, svg, `実績 ${yen(s.cpaFee)}`);
+  if (nFuture > 0) {
+    el('text', { x: (x(s.conv) + x(totalN)) / 2, y: y(r.cFee) + 16, 'text-anchor': 'middle', style: 'fill:#fff;font-weight:700' }, svg, `これから ${yen(r.cFee)}`);
+  }
+
+  // スライダー下の結果
+  const tiles = $('sliderTiles'), msg = $('sliderMsg');
+  if (r.done) {
+    tiles.innerHTML = '';
+    msg.innerHTML = `<div class="msg good">すでに目標内です。</div>`;
+  } else if (!r.ok) {
+    tiles.innerHTML = '';
+    msg.innerHTML = `<div class="msg bad">CPA ${yen(c)}（fee込み ${yen(r.cFee)}）は目標 ${yen(s.target)} 以上。何件取っても平均は下がりきりません。上限は ${yen(s.capCpa)} です。</div>`;
+  } else {
+    tiles.innerHTML = [
+      ['必要件数（残り合計）', `${num(r.n)}件`, `1日あたり ${(r.perDay).toFixed(1)}件`],
+      ['必要な広告費（fee抜き）', yen(r.cost), `1日あたり ${yen(r.costPerDay)}`],
+      ['1件あたりの埋め合わせ', yen(r.margin), `目標 − fee込みCPA ${yen(r.cFee)}`],
+      ['着地見込み', yen(r.landing), `合計 ${num(s.conv + r.n)}件`],
+    ].map(([k, v, sub]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`).join('');
+    msg.innerHTML = r.inBudget ? '' : `<div class="msg bad">必要広告費 ${yen(r.cost)} が残り予算 ${yen(s.budget)} を超えます。もっと安いCPAが必要です。</div>`;
+  }
+}
+
+// ===== ④ 必要件数カーブ＋早見表 =====
+function renderCurve(s, cSel) {
+  const svg = $('curveChart');
+  svg.innerHTML = '';
+  const W = 960, H = 340, m = { l: 64, r: 16, t: 16, b: 40 };
+  if (s.excess <= 0) {
+    el('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, svg, 'すでに目標内のため必要件数はありません');
+    $('table').innerHTML = '';
+    return;
+  }
+  const xMin = Math.round(s.capCpa * 0.4 / 100) * 100;
+  const xMax = Math.ceil(s.capCpa * 1.08 / 100) * 100;
+  const nAtEdge = needAt(s, s.capCpa * 0.93).n;      // Y軸の上限（上限CPA手前93%時点）
+  const yMax = niceTicks(nAtEdge).slice(-1)[0] + niceTicks(nAtEdge)[1];
+  const x = (v) => m.l + ((v - xMin) / (xMax - xMin)) * (W - m.l - m.r);
+  const y = (v) => H - m.b - (Math.min(v, yMax) / yMax) * (H - m.t - m.b);
+
+  niceTicks(yMax).forEach((t) => {
+    el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: 'var(--grid)' }, svg);
+    el('text', { x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, svg, `${num(t)}件`);
+  });
+  const xStep = niceTicks(xMax - xMin, 8)[1];
+  for (let v = Math.ceil(xMin / xStep) * xStep; v <= xMax; v += xStep) {
+    el('text', { x: x(v), y: H - 18, 'text-anchor': 'middle' }, svg, num(v));
+  }
+  el('text', { x: W - m.r, y: H - 2, 'text-anchor': 'end' }, svg, '想定CPA（fee抜き・円）→');
+
+  // 予算オーバー領域（CPA×必要件数 > 予算）
+  if (s.budget != null) {
+    let overFrom = null;
+    for (let c = xMin; c < s.capCpa; c += 10) { if (!needAt(s, c).inBudget) { overFrom = c; break; } }
+    if (overFrom != null) {
+      el('rect', { x: x(overFrom), y: m.t, width: x(Math.min(s.capCpa, xMax)) - x(overFrom), height: H - m.t - m.b, fill: 'var(--debt)', opacity: 0.12 }, svg);
+      el('text', { x: x(overFrom) + 6, y: m.t + 14, style: 'fill:var(--text-primary)' }, svg, `${yen(overFrom)}〜 予算オーバー`);
+    }
+  }
+
+  // カーブ
+  let d = '';
+  for (let c = xMin; c < s.capCpa * 0.995; c += (xMax - xMin) / 400) {
+    const n = needAt(s, c).n;
+    d += (d ? 'L' : 'M') + x(c).toFixed(1) + ',' + y(n).toFixed(1);
+    if (n > yMax) break;
+  }
+  el('path', { d, fill: 'none', stroke: 'var(--future)', 'stroke-width': 2 }, svg);
+
+  // 上限CPAライン
+  el('line', { x1: x(s.capCpa), x2: x(s.capCpa), y1: m.t, y2: H - m.b, stroke: 'var(--text-primary)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }, svg);
+  el('text', { x: x(s.capCpa) + 6, y: m.t + 30, style: 'fill:var(--text-primary);font-weight:700' }, svg, `上限 ${yen(s.capCpa)}`);
+
+  // 選択中のCPAマーカー
+  const sel = needAt(s, cSel);
+  if (sel.ok && cSel >= xMin && cSel <= xMax && sel.n <= yMax) {
+    el('circle', { cx: x(cSel), cy: y(sel.n), r: 5, fill: 'var(--future)', stroke: 'var(--surface)', 'stroke-width': 2 }, svg);
+    el('text', { x: x(cSel) + 9, y: y(sel.n) - 8, style: 'fill:var(--text-primary);font-weight:700' }, svg, `${yen(cSel)} → ${num(sel.n)}件`);
+  }
+
+  // ホバー（十字線＋ツールチップ）
+  const cross = el('line', { y1: m.t, y2: H - m.b, stroke: 'var(--text-muted)', 'stroke-width': 1, visibility: 'hidden' }, svg);
+  const dot = el('circle', { r: 5, fill: 'var(--future)', stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' }, svg);
+  const hit = el('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }, svg);
+  hit.addEventListener('mousemove', (e) => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const c = Math.round((xMin + ((p.x - m.l) / (W - m.l - m.r)) * (xMax - xMin)) / 100) * 100;
+    const r = needAt(s, c);
+    cross.setAttribute('x1', x(c)); cross.setAttribute('x2', x(c)); cross.setAttribute('visibility', 'visible');
+    if (r.ok) {
+      dot.setAttribute('cx', x(c)); dot.setAttribute('cy', y(r.n)); dot.setAttribute('visibility', r.n <= yMax ? 'visible' : 'hidden');
+      showTip(e, `<b>CPA ${yen(c)}</b>（fee込み ${yen(r.cFee)}）<br>必要 ${num(r.n)}件（1日 ${r.perDay.toFixed(1)}件）<br>広告費 ${yen(r.cost)}（1日 ${yen(r.costPerDay)}）${r.inBudget ? '' : '<br>⚠ 予算オーバー'}`);
+    } else {
+      dot.setAttribute('visibility', 'hidden');
+      showTip(e, `<b>CPA ${yen(c)}</b><br>✕ 何件取っても届かない`);
+    }
+  });
+  hit.addEventListener('mouseleave', () => { hideTip(); cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
+
+  // 早見表（500円刻み）
+  const rows = [];
+  for (let c = Math.ceil(xMin / 500) * 500; c <= Math.ceil(s.capCpa / 500) * 500 + 500; c += 500) {
+    const r = needAt(s, c);
+    const hitRow = Math.abs(c - cSel) < 250 ? ' hit' : '';
+    rows.push(r.ok
+      ? `<tr class="${r.inBudget ? '' : 'ng'}${hitRow}"><td>${yen(c)}</td><td>${yen(r.cFee)}</td><td>${num(r.n)}件</td><td>${r.perDay.toFixed(1)}件</td><td>${yen(r.cost)}</td><td>${yen(r.costPerDay)}</td><td>${r.inBudget ? '○' : '予算超過'}</td></tr>`
+      : `<tr class="ng${hitRow}"><td>${yen(c)}</td><td>${yen(r.cFee)}</td><td colspan="5" style="text-align:center">✕ 何件取っても届かない</td></tr>`);
+  }
+  $('table').innerHTML = `<thead><tr><th>想定CPA（fee抜き）</th><th>fee込みCPA</th><th>必要件数</th><th>1日あたり件数</th><th>必要広告費（fee抜き）</th><th>1日あたり広告費</th><th>予算内</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+}
+
+// ===== ⑤⑥ 逆算 =====
+function renderReverse(s) {
+  // ⑤ 1日◯件取れるなら許容CPAは？
+  const perDay = parseFloat($('perDay').value) || 0;
+  const n = perDay * s.days;
+  let html;
+  if (s.excess <= 0) html = `<div class="msg good">すでに目標内です。</div>`;
+  else if (n <= 0) html = `<div class="msg bad">件数を入れてください。</div>`;
+  else {
+    const allowFee = (s.target * (s.conv + n) - s.spendFee) / n;   // 許容されるfee込みCPA
+    const allow = allowFee / s.mult;
+    html = allow <= 0
+      ? `<div class="msg bad">${num(n)}件では足りません。0円で取っても届かない件数です（最低 ${num(Math.ceil(s.excess / s.target) + 1)}件以上必要）。</div>`
+      : `<div class="tiles">
+          <div class="tile"><div class="k">残り合計件数</div><div class="v">${num(n)}件</div><div class="s">${perDay}件 × ${s.days}日</div></div>
+          <div class="tile"><div class="k">許容CPA（fee抜き）</div><div class="v">${yen(allow)}</div><div class="s">fee込み ${yen(allowFee)}</div></div>
+          <div class="tile"><div class="k">使える広告費（fee抜き）</div><div class="v">${yen(allow * n)}</div><div class="s">1日 ${yen(allow * perDay)}</div></div>
+        </div>`;
+  }
+  $('perDayOut').innerHTML = html;
+
+  // ⑥ 残り予算を使い切るなら何件・CPAいくら？
+  if (s.budget == null) { $('budgetOut').innerHTML = `<p class="note">残り予算が未入力です。</p>`; return; }
+  const totalFee = s.spendFee + s.budget * s.mult;
+  const needN = Math.ceil(totalFee / s.target - s.conv);           // 目標CPAに収まる最低件数
+  if (needN <= 0) { $('budgetOut').innerHTML = `<div class="msg good">予算を使い切っても0件追加で目標内です。</div>`; return; }
+  const c = s.budget / needN;
+  $('budgetOut').innerHTML = `<div class="tiles">
+      <div class="tile"><div class="k">必要件数</div><div class="v">${num(needN)}件</div><div class="s">1日 ${(needN / s.days).toFixed(1)}件</div></div>
+      <div class="tile"><div class="k">必要CPA（fee抜き）</div><div class="v">${yen(c)}</div><div class="s">fee込み ${yen(c * s.mult)}</div></div>
+      <div class="tile"><div class="k">1日あたり予算</div><div class="v">${yen(s.budget / s.days)}</div><div class="s">fee抜き</div></div>
+    </div>`;
+}
+
+// ===== 計算式の表示 =====
+function renderFormula(s) {
+  const m = s.mult.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+  $('formula').textContent =
+`fee込み広告費 = 広告費 × ${m}  →  ${yen(s.spend)} × ${m} = ${yen(s.spendFee)}
+fee込みCPA    = fee込み広告費 ÷ 件数  →  ${yen(s.spendFee)} ÷ ${num(s.conv)} = ${yen(s.cpaFee)}
+埋め合わせ額   = fee込み広告費 − 目標CPA × 件数  →  ${yen(s.spendFee)} − ${yen(s.target)} × ${num(s.conv)} = ${yen(s.excess)}
+必要件数       = 埋め合わせ額 ÷（目標CPA − これからのfee込みCPA）
+上限CPA        = 目標CPA ÷ ${m} = ${yen(s.capCpa)}（fee抜き）`;
+}
+
+// ===== 全体の再描画 =====
+function update() {
+  const s = readInputs();
+  const slider = $('cpaSlider');
+  slider.max = Math.max(5000, Math.ceil(Math.max(s.cpa, s.capCpa) * 1.1 / 100) * 100);
+  const c = parseFloat(slider.value);
+  $('cpaVal').textContent = `${yen(c)}（fee込み ${yen(c * s.mult)}）`;
+  renderStatus(s);
+  renderArea(s, c);
+  renderCurve(s, c);
+  renderReverse(s);
+  renderFormula(s);
+}
+
+document.querySelectorAll('input, select').forEach((node) => node.addEventListener('input', update));
+update();
+</script>
+</body>
+</html>
