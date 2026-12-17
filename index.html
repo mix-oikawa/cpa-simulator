@@ -7,23 +7,25 @@
 <style>
   :root {
     color-scheme: light;
-    --bg: #f4f4f2; --surface: #fcfcfb; --border: #e2e1dc;
-    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #8a8983;
-    --grid: #ebeae6; --past: #a9a8a1; --future: #2a78d6; --debt: #eb6834; --repay: #1baf7a;
-    --bad-bg: #fdecea; --bad: #b3261e; --good-bg: #e7f5ee; --good: #136c45;
+    --bg:#fffbf5; --surface:white; --border:#e9e2de; --tint:#fff0ed;
+    --text-primary:#302d40; --text-secondary:#534e60; --text-muted:#686171;
+    --grid:#dedbe2; --past:#d8d6ee; --future:#bc3856; --pink:#ffc2c6;
+    --debt:#f79942; --repay:#35c5a2; --orange:#974300;
+    --bad-bg:#fff4d3; --bad:#704409; --good-bg:#dcf8ed; --good:#105e4b;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      color-scheme: dark;
-      --bg: #111110; --surface: #1a1a19; --border: #33322f;
-      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
-      --grid: #2a2a28; --past: #6d6c66; --future: #3987e5; --debt: #d95926; --repay: #199e70;
-      --bad-bg: #3a1d1b; --bad: #f2a29c; --good-bg: #16301f; --good: #8fd6ae;
+      color-scheme:dark;
+      --bg:#1e1f2e; --surface:#292a3d; --border:#48485e; --tint:#482f40;
+      --text-primary:#f3f3f7; --text-secondary:#dddbe8; --text-muted:#c8c5d7;
+      --grid:#535369; --past:#484865; --future:#ff9baa; --pink:#693948;
+      --debt:#ffb56f; --repay:#60dabc; --orange:#ffbf83;
+      --bad-bg:#483920; --bad:#ffe29a; --good-bg:#183f3a; --good:#92eed0;
     }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text-primary);
-    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 14px; line-height: 1.6; }
+    font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Zen Maru Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 14px; line-height: 1.6; }
   .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 16px; margin: 0 0 4px; }
@@ -61,16 +63,82 @@
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
   .formula { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--bg); padding: 10px; border-radius: 8px; color: var(--text-secondary); white-space: pre-wrap; }
+  body {font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+  .wrap {padding-top:36px}
+  h1,h2,.buddy {display:flex;align-items:center;gap:10px}
+  h1 {font-size:clamp(20px,3vw,27px);letter-spacing:.03em}
+  h2 {margin-bottom:14px;font-size:17px}
+  .icon {width:32px;flex:none;border-radius:11px;padding:6px;color:var(--future);background:var(--tint)}
+  h1 .icon {width:44px;background:var(--future);color:var(--bg);border-radius:16px;padding:8px}
+  h1 + p {margin:10px 0 24px}
+  .card {border-radius:20px;padding:22px;margin-top:20px;box-shadow:0 6px 22px #58312909;min-width:0}
+  .inputs {grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  label {display:flex;flex-direction:column;justify-content:end;font-weight:600}
+  input,select,button {height:44px;border-radius:12px;transition:.2s;font:600 16px system-ui,sans-serif;background:var(--surface);border-color:color-mix(in srgb,var(--border) 76%,var(--text-secondary))}
+  select {font-size:14px}
+  input::placeholder {color:var(--text-muted);opacity:1;font-size:14px}
+  input:hover,select:hover {border-color:var(--future)}
+  :focus-visible {outline:2px solid var(--future);outline-offset:2px}
+  button {border:none;background:var(--future);color:var(--bg);cursor:pointer;align-self:end;font-size:14px}
+  button:hover {transform:translateY(-2px);box-shadow:0 5px 12px #af355632}
+  .buddy {background:var(--tint);padding:5px 18px;border-radius:16px;gap:18px;margin-bottom:14px}
+  #friend {width:86px;flex:none}
+  #cheer {background:var(--surface);padding:10px 16px;border-radius:16px;position:relative;font-weight:bold}
+  #cheer:before {content:"";position:absolute;background:inherit;width:14px;height:14px;left:-6px;top:calc(50% - 7px);transform:rotate(45deg)}
+  .tile {border-radius:16px;background:var(--bg);border:0;padding:14px}
+  .tile .v,.val,table,svg text {font-family:system-ui,sans-serif}
+  .tile .v {font-size:clamp(20px,2vw,26px);margin:3px 0}
+  #tiles .tile:last-child,#sliderTiles .tile:first-child,.slider-row {background:var(--tint)}
+  #tiles .tile:last-child .v,#sliderTiles .tile:first-child .v,.val {color:var(--future)}
+  .slider-row {padding:12px 16px;border-radius:16px;margin:16px 0}
+  input[type=range] {accent-color:var(--future);cursor:pointer;margin:0;height:26px}
+  .msg {border-radius:14px;font-size:13px;padding:14px 16px}
+  .legend {gap:6px 16px;margin-bottom:14px}
+  .graph {overflow:auto}
+  .graph svg {min-width:720px}
+  svg text {font-size:14px}
+  #areaChart rect {rx:9px;stroke:var(--text-secondary);stroke-width:1.3px}
+  #areaChart text,#curveChart text {paint-order:stroke;stroke:var(--surface);stroke-width:4;stroke-linejoin:round;pointer-events:none}
+  #curveChart path {stroke-width:4;stroke-linecap:round}
+  .tablebox,.formula,.tip {border-radius:14px}
+  .tip {padding:12px 16px;box-shadow:0 6px 20px #1611212e}
+  th,td {white-space:nowrap;padding:10px}
+  tr:hover {background:var(--tint)}
+  @media(max-width:940px) {
+    .inputs {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .inputs label:nth-child(4) {grid-column:span 2}
+    .inputs label:nth-child(3) {grid-column:span 2}
+  }
+  @media(max-width:600px) {
+    .wrap {padding:20px 12px 48px}
+    .card {padding:15px}
+    .tiles {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .tile {padding:10px}
+    .tile:last-child:nth-child(odd) {grid-column:span 2}
+    .inputs {gap:10px}
+    .buddy {padding:8px;gap:10px}
+    #friend {width:68px}
+    #cheer {font-size:13px;padding:10px}
+    .graph:before,.tablebox:before {content:"左右にスクロール →";font-size:12px;color:var(--text-secondary)}
+    .slider-row .val {font-size:17px}
+    .two {display:block}
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    @keyframes hop {50% {transform:translateY(-4px)}}
+    #friend svg,.tile .v {animation:hop .32s ease-out}
+    html {scroll-behavior:smooth}
+  }
+  @media(prefers-reduced-motion:reduce) { * {transition:none} button:hover {transform:none} }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>着地CPAシミュレーター</h1>
+  <h1><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 20V4M3 20H21M7 14L12 9L15 12L21 5M16 5H21V10"/></svg>着地CPAシミュレーター</h1>
   <p class="lead">「CPAは平均」。過去の高いCPAを、残りの期間でどれだけ安く・何件取れば目標に収まるかを可視化します。</p>
 
   <!-- 入力 -->
   <div class="card">
-    <h2>① 実績と目標を入れる</h2>
+    <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20L5 15L17 3L21 7L9 19ZM14 6L18 10"/></svg>① 実績と目標を入れる</h2>
     <div class="inputs">
       <label>昨日までの広告費（fee抜き・円）<input id="spend" type="number" value="4057171"></label>
       <label>昨日までの獲得件数<input id="conv" type="number" value="255"></label>
@@ -81,21 +149,23 @@
       <label>目標の着地CPA（fee込み・円）<input id="target" type="number" value="13000"></label>
       <label>残り日数<input id="days" type="number" value="14"></label>
       <label>残り予算（fee抜き・円／任意）<input id="budget" type="number" placeholder="空欄なら上限なし"></label>
+      <button type="button" onclick="document.getElementById('results').focus()">結果を見る　↓</button>
     </div>
   </div>
 
   <!-- 現状 -->
   <div class="card">
-    <h2>② 今の現在地</h2>
+    <h2 id="results" tabindex="-1"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 13H7V21H3ZM10 8H14V21H10ZM17 3H21V21H17Z"/></svg>② 現在の実績</h2>
+    <div class="buddy"><div id="friend"></div><div id="cheer" role="status"></div></div>
     <div class="tiles" id="tiles"></div>
     <div id="statusMsg"></div>
   </div>
 
   <!-- 面積で見る平均 -->
   <div class="card">
-    <h2>③ 平均を「面積」で見る</h2>
+    <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 20V9H11V20ZM11 20V4H21V20Z"/></svg>③ 平均を「面積」で見る</h2>
     <p class="lead">箱の<b>横幅＝件数</b>、<b>高さ＝CPA</b>、<b>面積＝広告費</b>。着地CPAは「全部の面積 ÷ 全部の横幅」＝箱を平らにならした高さです。<br>
-      目標ラインからはみ出した<b style="color:var(--debt)">オレンジ（超過分）</b>と同じ面積を、これからの獲得で<b style="color:var(--repay)">緑（埋め合わせ）</b>として作れれば目標着地です。</p>
+      目標ラインからはみ出した<b style="color:var(--orange)">オレンジ（超過分）</b>と同じ面積を、これからの獲得で<b style="color:var(--good)">緑（埋め合わせ）</b>として作れれば目標着地です。</p>
     <div class="slider-row">
       <span>これから取るCPA（媒体管理画面の値・fee抜き）</span>
       <input id="cpaSlider" type="range" min="1000" max="20000" step="100" value="9000">
@@ -103,46 +173,46 @@
     </div>
     <div class="legend">
       <span><i style="background:var(--past)"></i>昨日までの実績</span>
-      <span><i style="background:var(--future)"></i>これからの獲得</span>
+      <span><i style="background:var(--pink)"></i>これからの獲得</span>
       <span><i style="background:var(--debt);opacity:.55"></i>目標超過分</span>
       <span><i style="background:var(--repay);opacity:.45"></i>埋め合わせ分</span>
       <span><i class="line"></i>目標CPA</span>
     </div>
-    <svg id="areaChart" viewBox="0 0 960 340" role="img" aria-label="件数×CPAの面積図"></svg>
+    <div class="graph" tabindex="0"><svg id="areaChart" viewBox="0 0 960 340" role="img" aria-label="件数×CPAの面積図"></svg></div>
     <div class="tiles" id="sliderTiles" style="margin-top:12px"></div>
     <div id="sliderMsg"></div>
   </div>
 
   <!-- 必要件数カーブ -->
   <div class="card">
-    <h2>④ 取れるCPA別の「必要件数」</h2>
+    <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 20H21M3 20V4M6 16Q17 16 19 4"/></svg>④ 取れるCPA別の「必要件数」</h2>
     <p class="lead">安く取れるほど必要件数は少なくて済む。上限CPAに近づくほど必要件数は爆発的に増える。</p>
     <div class="legend">
       <span><i style="background:var(--future)"></i>必要件数（残り期間合計）</span>
       <span><i style="background:var(--debt)"></i>予算オーバー（任意入力時）</span>
       <span><i class="line"></i>上限CPA（これ以上だと何件取っても届かない）</span>
     </div>
-    <svg id="curveChart" viewBox="0 0 960 340" role="img" aria-label="想定CPA別の必要件数"></svg>
-    <h2 style="margin-top:16px">早見表</h2>
+    <div class="graph" tabindex="0"><svg id="curveChart" viewBox="0 0 960 340" role="img" aria-label="想定CPA別の必要件数"></svg></div>
+    <h2 style="margin-top:16px"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4H21V20H3ZM3 10H21M3 15H21M10 4V20"/></svg>早見表</h2>
     <div class="tablebox"><table id="table"></table></div>
   </div>
 
   <!-- 逆算 -->
   <div class="two">
     <div class="card">
-      <h2>⑤ 「1日◯件取れる」なら、CPAいくら？</h2>
+      <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 3H20V21H4ZM8 8H16M8 13H9M15 13H16M8 17H9M15 17H16"/></svg>⑤ 「1日◯件取れる」なら、CPAいくら？</h2>
       <label>1日あたりの獲得見込み（件）<input id="perDay" type="number" value="30"></label>
       <div id="perDayOut" style="margin-top:12px"></div>
     </div>
     <div class="card">
-      <h2>⑥ 残り予算を使い切るなら？</h2>
+      <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6H21V20H3ZM3 6L17 2V6M21 11H14V15H21"/></svg>⑥ 残り予算を使い切るなら？</h2>
       <p class="note">①の「残り予算」を使います。</p>
       <div id="budgetOut"></div>
     </div>
   </div>
 
   <div class="card">
-    <h2>計算式</h2>
+    <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 6H20M4 18H20M8 3V9M16 15V21"/></svg>計算式</h2>
     <div class="formula" id="formula"></div>
   </div>
 </div>
@@ -171,7 +241,7 @@ function showTip(e, html) {
   tip.style.display = 'block';
   const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
   tip.style.left = x + 'px';
-  tip.style.top = (e.clientY + 14) + 'px';
+  tip.style.top = Math.max(8, Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8)) + 'px';
 }
 const hideTip = () => { tip.style.display = 'none'; };
 
@@ -266,7 +336,7 @@ function renderArea(s, c) {
   box(0, s.conv, s.cpaFee, 'var(--past)',
     `<b>昨日まで</b><br>${num(s.conv)}件 × ${yen(s.cpaFee)}（fee込み）<br>面積＝広告費 ${yen(s.spendFee)}`);
   if (nFuture > 0) {
-    box(s.conv, totalN, r.cFee, 'var(--future)',
+    box(s.conv, totalN, r.cFee, 'var(--pink)',
       `<b>これから</b><br>${num(nFuture)}件 × ${yen(r.cFee)}（fee込み）<br>面積＝広告費 ${yen(nFuture * r.cFee)}`);
   }
   // 超過分（オレンジ）と埋め合わせ分（緑）
@@ -288,7 +358,7 @@ function renderArea(s, c) {
   // 直接ラベル
   el('text', { x: (x(0) + x(s.conv)) / 2, y: y(s.cpaFee) - 6, 'text-anchor': 'middle', style: 'fill:var(--text-primary)' }, svg, `実績 ${yen(s.cpaFee)}`);
   if (nFuture > 0) {
-    el('text', { x: (x(s.conv) + x(totalN)) / 2, y: y(r.cFee) + 16, 'text-anchor': 'middle', style: 'fill:#fff;font-weight:700' }, svg, `これから ${yen(r.cFee)}`);
+    el('text', { x: (x(s.conv) + x(totalN)) / 2, y: y(r.cFee) + 16, 'text-anchor': 'middle', style: 'fill:var(--text-primary);font-weight:700' }, svg, `これから ${yen(r.cFee)}`);
   }
 
   // スライダー下の結果
@@ -358,13 +428,13 @@ function renderCurve(s, cSel) {
 
   // 上限CPAライン
   el('line', { x1: x(s.capCpa), x2: x(s.capCpa), y1: m.t, y2: H - m.b, stroke: 'var(--text-primary)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }, svg);
-  el('text', { x: x(s.capCpa) + 6, y: m.t + 30, style: 'fill:var(--text-primary);font-weight:700' }, svg, `上限 ${yen(s.capCpa)}`);
+  el('text', { x: x(s.capCpa) - 8, 'text-anchor': 'end', y: m.t + 42, style: 'fill:var(--text-primary);font-weight:700' }, svg, `上限 ${yen(s.capCpa)}`);
 
   // 選択中のCPAマーカー
   const sel = needAt(s, cSel);
   if (sel.ok && cSel >= xMin && cSel <= xMax && sel.n <= yMax) {
     el('circle', { cx: x(cSel), cy: y(sel.n), r: 5, fill: 'var(--future)', stroke: 'var(--surface)', 'stroke-width': 2 }, svg);
-    el('text', { x: x(cSel) + 9, y: y(sel.n) - 8, style: 'fill:var(--text-primary);font-weight:700' }, svg, `${yen(cSel)} → ${num(sel.n)}件`);
+    el('text', { x: x(cSel) - 9, 'text-anchor': 'end', y: y(sel.n) - 8, style: 'fill:var(--text-primary);font-weight:700' }, svg, `${yen(cSel)} → ${num(sel.n)}件`);
   }
 
   // ホバー（十字線＋ツールチップ）
@@ -444,6 +514,74 @@ fee込みCPA    = fee込み広告費 ÷ 件数  →  ${yen(s.spendFee)} ÷ ${num
 上限CPA        = 目標CPA ÷ ${m} = ${yen(s.capCpa)}（fee抜き）`;
 }
 
+// A: まとまる / B: ハムエール / C: デンタ
+const MASCOT = 'B';
+
+function mascot(type, mood) {
+  const ink = '#412f3a', red = '#ff7581', cream = '#fff9e9';
+  const body = {
+    A: `<circle cy="53" cx="50" r="36" fill="${red}"/>
+        <circle cy="53" cx="50" r="29" fill="${cream}" stroke="none"/>
+        <circle cy="53" cx="50" r="22" stroke="${red}" stroke-width="5"/>
+        <path d="M65 35L87 13M76 24V13L84 5V16H95L87 24Z" fill="#64d2ba"/>`,
+    B: `<g fill="#ffbb62">
+          <circle cx="26" cy="29" r="13"/><circle cx="74" cy="29" r="13"/>
+          <path d="M17 46C19 10 81 10 83 46Q101 87 50 88Q-1 87 17 46Z"/>
+        </g>
+        <path fill="${cream}" stroke="none" d="M19 60Q20 48 35 51Q50 56 65 51Q80 48 81 60Q84 85 50 86Q16 85 19 60"/>
+        <path d="M42 22L44 28M51 21V28M60 22L58 28" stroke="${cream}"/>`,
+    C: `<rect x="19" y="20" width="62" height="68" rx="12" fill="#71d6bf"/>
+        <rect x="25" y="34" width="50" height="32" rx="7"/>
+        <path fill="${red}" d="M74 24Q77 6 93 9L82 24L96 32L76 33Z"/>
+        <rect x="17" y="20" width="66" height="11" rx="5"/>
+        <circle cx="50" cy="25.5" r="4" fill="${red}" stroke="none"/>
+        <path d="M31 76H35M46 76H50M63 76H69M66 73V79" stroke-width="5"/>`
+  };
+  const eyes = [
+    'M41 48v4M59 48v4','M37 51q4-8 8 0M55 51q4-8 8 0',
+    'M36 46l7-3M57 43l7 3M41 51v2M59 51v2','M38 46l6 4-6 3M62 46l-6 4 6 3'
+  ];
+  const hands = [[11,48,87,53],[9,37,89,37],[29,68,90,69],[10,32,90,32]][mood];
+  const [x,y,u,v] = hands;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" stroke="${ink}" stroke-width="3" fill="${cream}" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="50" cy="93" rx="33" ry="4" stroke="none" fill="${ink}" opacity=".13"/>
+    <ellipse cx="33" cy="87" rx="10" ry="6"/><ellipse cx="67" cy="87" rx="10" ry="6"/>
+    <path d="M26 65L${x} ${y}M74 65L${u} ${v}" stroke-width="7"/>
+    ${body[type]}
+    <path d="${eyes[mood]}" stroke-width="3.7" fill="none"/>
+    <path d="M33 56h3M64 56h3" stroke="${red}" stroke-width="4"/>
+    <path d="${mood%2 ? 'M45 55H55Q50 68 45 55Z':'M46 56Q50 61 54 56'}" fill="${red}" stroke-width="2"/>
+    ${type==='B' ? `<g transform="translate(${u} ${v}) rotate(12)">
+      <path d="M0 9V-30L-18 -22L0 -14" fill="${red}"/></g>` : ''}
+    <circle cx="${x}" cy="${y}" r="6"/><circle cx="${u}" cy="${v}" r="6"/>
+    ${['<path d="M4 34l4 4M15 31v5"/>','<path d="M6 16v10M1 21h10" stroke="#e99020"/>',
+       '<path d="M12 28Q1 43 12 43Q23 43 12 28" fill="#79ccee"/>',
+       '<path fill="#ffcf50" d="M14 3L17 11L25 14L17 17L14 25L11 17L3 14L11 11Z"/><path d="M36 8l2 5M60 9l-2 5" stroke="#ff7581"/>'][mood]}
+  </svg>`;
+}
+
+function encourage(s, c) {
+  const r = needAt(s, c);
+  let mood = 0, line = '一緒に着地を見てみよう！';
+  if (s.target > 0 && s.conv > 0) {
+    if (r.done) {
+      mood = 3;
+      line = '今は目標内！いいペースだね。';
+    } else if (!r.ok || !r.inBudget) {
+      mood = 2;
+      line = '少し厳しそう。想定CPAを下げてみよう。';
+    } else if (r.perDay > Number($('perDay').value)) {
+      mood = 2;
+      line = '見込みより多めだね。一緒に作戦を練ろう！';
+    } else {
+      mood = 1;
+      line = '見込みのペースで届くよ。頑張ろう！';
+    }
+  }
+  $('friend').innerHTML = mascot(MASCOT, mood);
+  $('cheer').textContent = line;
+}
+
 // ===== 全体の再描画 =====
 function update() {
   const s = readInputs();
@@ -456,6 +594,7 @@ function update() {
   renderCurve(s, c);
   renderReverse(s);
   renderFormula(s);
+  encourage(s, c);
 }
 
 document.querySelectorAll('input, select').forEach((node) => node.addEventListener('input', update));
